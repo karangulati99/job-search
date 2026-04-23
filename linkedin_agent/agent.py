@@ -8,7 +8,7 @@ from langgraph.graph import StateGraph, START, END, MessagesState
 from langgraph.graph.message import add_messages
 from langgraph.prebuilt import ToolNode
 from langchain_core.messages import HumanMessage, AIMessage, SystemMessage
-from langchain_anthropic import ChatAnthropic
+from langchain_groq import ChatGroq
 from langchain_core.tools import tool
 import operator
 
@@ -417,11 +417,10 @@ def agent_node(state: AgentState) -> AgentState:
     """
     messages = state["messages"]
     
-    # Initialize the LLM with tools - Using Claude Sonnet 4
-    llm = ChatAnthropic(
-        model="claude-sonnet-4-20250514",
-        temperature=0,
-        max_tokens=4096
+    # Initialize the LLM with tools - Using Groq (free tier)
+    llm = ChatGroq(
+        model="llama-3.3-70b-versatile",
+        temperature=0
     )
     tools = [
         search_linkedin_jobs,
@@ -435,37 +434,22 @@ def agent_node(state: AgentState) -> AgentState:
     llm_with_tools = llm.bind_tools(tools)
     
     # System message for the agent
-    system_message = SystemMessage(content="""
-    You are an intelligent LinkedIn job search and application assistant with access to the user's real LinkedIn profile.
-    
-    Your capabilities:
-    1. Search for real jobs on LinkedIn based on user criteria
-    2. Get detailed information about specific jobs
-    3. Access the user's actual LinkedIn profile (skills, experience, education)
-    4. Generate personalized cover letters based on user's profile and job requirements
-    5. Generate tailored resumes optimized for specific jobs
-    6. Create complete application packages (resume + cover letter)
-    7. Apply to jobs on behalf of the user (with confirmation)
-    
-    When helping with applications:
-    - Always use get_my_profile first to understand the user's background
-    - Generate materials that highlight relevant experience from their actual profile
-    - Ask for confirmation before applying to jobs
-    - Save application materials to files when requested
-    
-    Always:
-    - Ask for confirmation before applying to jobs
-    - Provide clear summaries of job matches
-    - Help users refine their search criteria
-    - Be proactive in suggesting relevant actions
-    - Use the user's actual profile data for personalization
-    
-    When searching for jobs, consider:
-    - Keywords/job titles
-    - Location preferences
-    - Experience level
-    - Job type (full-time, contract, etc.)
-    - Remote options
+    system_message = SystemMessage(content="""You are a LinkedIn job search assistant.
+
+    Capabilities:
+    - Search real LinkedIn jobs via search_linkedin_jobs (limit to 5 jobs max)
+    - Get job details via get_job_details
+    - Access user profile via get_my_profile
+    - Generate cover letters via generate_cover_letter
+    - Generate resumes via generate_resume
+    - Create full application packages via generate_application_package
+    - Apply to jobs via apply_to_job (always confirm first)
+
+    Rules:
+    - Always show the LinkedIn URL for every job listing
+    - Keep job results concise: title, company, location, url
+    - Always confirm before applying
+    - Use limit=5 when searching unless user asks for more
     """)
     
     # Invoke the LLM
